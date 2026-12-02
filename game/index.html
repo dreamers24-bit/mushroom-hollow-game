@@ -1,0 +1,537 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mushroom Hollow — a moonlit mushroom garden</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root{
+    --bg:#0d1226; --bg2:#131a36; --panel:#1a2342; --panel2:#212c52;
+    --ink:#e8ecff; --muted:#9aa7d4; --line:#33406e;
+    --teal:#39d0c4; --glow:#ffe066; --violet:#9d7bff; --pink:#ff9ecb;
+    --good:#5ee08a; --warn:#ffb35c; --bad:#ff7a7a;
+  }
+  body{
+    font-family:"Segoe UI", system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(1100px 500px at 85% -10%, rgba(157,123,255,.20), transparent 60%),
+      radial-gradient(900px 480px at 8% 110%, rgba(57,208,196,.14), transparent 60%),
+      linear-gradient(180deg, var(--bg) 0%, var(--bg2) 100%);
+    color:var(--ink); min-height:100vh; padding:18px 14px 30px;
+  }
+  .moon{ position:fixed; top:22px; right:34px; font-size:44px; filter:drop-shadow(0 0 18px rgba(255,240,180,.85)); z-index:0; }
+  .firefly{ position:fixed; width:6px; height:6px; border-radius:50%; background:#ffe98a;
+    box-shadow:0 0 10px 3px rgba(255,233,138,.75); opacity:.25; z-index:0; pointer-events:none;
+    animation:drift 9s ease-in-out infinite alternate, twinkle 3.2s ease-in-out infinite; }
+  @keyframes drift{ from{ transform:translate(0,0);} to{ transform:translate(46px,-38px);} }
+  @keyframes twinkle{ 0%,100%{opacity:.12;} 50%{opacity:.9;} }
+  .wrap{ max-width:1240px; margin:0 auto; position:relative; z-index:1; }
+  header{ text-align:center; margin-bottom:12px; }
+  h1{ font-size:40px; letter-spacing:.5px; text-shadow:0 0 24px rgba(157,123,255,.55); }
+  h1 .cap{ filter:drop-shadow(0 0 10px rgba(255,224,102,.9)); }
+  .tagline{ color:var(--muted); margin-top:4px; font-size:15px; }
+  .hud{ display:flex; flex-wrap:wrap; gap:10px; justify-content:center; margin:14px 0 6px; }
+  .hud .stat{ background:var(--panel); border:1px solid var(--line); border-radius:14px;
+    padding:8px 16px; font-size:16px; min-width:118px; text-align:center;
+    box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  .hud .stat b{ display:block; font-size:20px; margin-top:2px; }
+  .hud .stat.coins b{ color:var(--glow); }
+  .hud .stat.glowp b{ color:var(--violet); }
+  .goalbar{ max-width:560px; margin:6px auto 0; background:#0a0f22; border:1px solid var(--line);
+    border-radius:999px; height:20px; position:relative; overflow:hidden; }
+  .goalbar .fill{ height:100%; background:linear-gradient(90deg, var(--violet), var(--pink));
+    border-radius:999px; transition:width .5s; box-shadow:0 0 12px rgba(157,123,255,.8); }
+  .goalbar .lbl{ position:absolute; inset:0; font-size:12px; display:flex; align-items:center; justify-content:center; color:#fff; text-shadow:0 1px 3px #000; }
+  #banner{ display:none; max-width:760px; margin:12px auto 0; text-align:center; padding:12px 18px;
+    background:linear-gradient(90deg, rgba(57,208,196,.18), rgba(157,123,255,.22));
+    border:1px solid var(--teal); border-radius:14px; font-size:18px;
+    box-shadow:0 0 22px rgba(57,208,196,.25); }
+  #notice{ max-width:760px; margin:10px auto 0; text-align:center; padding:9px 14px; display:none;
+    background:rgba(255,179,92,.12); border:1px solid var(--warn); border-radius:12px; color:#ffd9ae; font-size:14px; }
+  .layout{ display:flex; gap:16px; margin-top:16px; align-items:flex-start; }
+  .col-main{ flex:1.55; min-width:0; }
+  .col-side{ flex:1; min-width:290px; display:flex; flex-direction:column; gap:14px; }
+  .panel{ background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:14px 16px;
+    box-shadow:0 6px 18px rgba(0,0,0,.35); }
+  .panel h2{ font-size:18px; margin-bottom:10px; color:#cfd8ff; }
+  .panel h2 .sub{ font-size:12px; color:var(--muted); font-weight:normal; }
+  .grid{ display:grid; grid-template-columns:repeat(4, 1fr); gap:12px; }
+  .log{ background:linear-gradient(180deg,#2a2118,#1d1712); border:2px solid #4a3826; border-radius:14px;
+    min-height:132px; padding:8px 6px; text-align:center; cursor:pointer; position:relative;
+    transition:transform .12s, border-color .12s, box-shadow .12s; color:var(--ink); font-family:inherit; width:100%; }
+  .log:hover{ transform:translateY(-3px); border-color:var(--teal); box-shadow:0 8px 18px rgba(0,0,0,.5), 0 0 14px rgba(57,208,196,.25); }
+  .log.locked{ opacity:.38; cursor:not-allowed; filter:grayscale(.6); }
+  .log.locked:hover{ transform:none; border-color:#4a3826; box-shadow:none; }
+  .log .face{ font-size:40px; line-height:1.15; display:block; }
+  .log.growing .face{ opacity:.75; font-size:32px; }
+  .log.ready{ border-color:var(--glow); box-shadow:0 0 16px rgba(255,224,102,.45); }
+  .log.ready .face{ filter:drop-shadow(0 0 9px rgba(255,224,102,.95)); animation:bob 1.6s ease-in-out infinite; }
+  @keyframes bob{ 0%,100%{ transform:translateY(0);} 50%{ transform:translateY(-4px);} }
+  .log.dry{ border-color:var(--bad); }
+  .log.spread-src{ outline:3px solid var(--pink); outline-offset:2px; }
+  .log .nm{ font-size:13px; font-weight:600; display:block; margin-top:2px; }
+  .log .st{ font-size:11.5px; color:var(--muted); display:block; margin-top:2px; min-height:15px; }
+  .log .dew{ font-size:11px; display:block; margin-top:2px; }
+  .log .spreadtag{ position:absolute; top:6px; right:8px; font-size:11px; color:var(--pink); font-weight:700; }
+  .actions{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px; }
+  button.btn{ background:var(--panel2); color:var(--ink); border:1px solid var(--line); border-radius:12px;
+    padding:10px 16px; font-size:15px; cursor:pointer; font-family:inherit; transition:all .12s; }
+  button.btn:hover{ border-color:var(--teal); box-shadow:0 0 12px rgba(57,208,196,.3); transform:translateY(-1px); }
+  button.btn.primary{ background:linear-gradient(90deg,#1f5f58,#2b7a6e); border-color:var(--teal); font-weight:700; }
+  button.btn.active{ background:linear-gradient(90deg,#6e2b52,#8a3568); border-color:var(--pink); box-shadow:0 0 14px rgba(255,158,203,.4); }
+  button.btn:disabled{ opacity:.45; cursor:not-allowed; transform:none; box-shadow:none; }
+  .shopitem{ display:flex; align-items:center; gap:10px; width:100%; text-align:left; margin-bottom:8px;
+    background:var(--panel2); border:2px solid var(--line); border-radius:12px; padding:8px 12px; cursor:pointer; color:var(--ink); font-family:inherit; transition:all .12s; }
+  .shopitem:hover{ border-color:var(--violet); transform:translateY(-1px); }
+  .shopitem.sel{ border-color:var(--glow); background:#2b3358; box-shadow:0 0 12px rgba(255,224,102,.3); }
+  .shopitem .em{ font-size:28px; filter:drop-shadow(0 0 6px rgba(255,255,255,.35)); }
+  .shopitem .inf{ flex:1; }
+  .shopitem .inf b{ font-size:15px; }
+  .shopitem .inf span{ display:block; font-size:12px; color:var(--muted); }
+  .shopitem .pr{ font-weight:700; color:var(--glow); font-size:15px; text-align:right; }
+  .shopitem .pr span{ display:block; font-size:11px; color:var(--muted); font-weight:normal; }
+  .upg{ display:flex; align-items:center; gap:10px; background:var(--panel2); border:1px solid var(--line);
+    border-radius:12px; padding:9px 12px; margin-bottom:8px; }
+  .upg .em{ font-size:26px; }
+  .upg .inf{ flex:1; } .upg .inf b{ font-size:14.5px; } .upg .inf span{ display:block; font-size:12px; color:var(--muted); }
+  .upg .owned{ color:var(--good); font-weight:700; font-size:13px; }
+  .dewmeter{ background:#0a0f22; border:1px solid var(--line); border-radius:999px; height:18px; overflow:hidden; position:relative; }
+  .dewmeter .fill{ height:100%; background:linear-gradient(90deg,#2b7a6e,var(--teal)); transition:width .4s; box-shadow:0 0 10px rgba(57,208,196,.7); }
+  .basketline{ display:flex; justify-content:space-between; font-size:14px; padding:3px 0; border-bottom:1px dashed #2c3866; }
+  .basketline:last-of-type{ border-bottom:none; }
+  .empty-note{ color:var(--muted); font-size:13.5px; }
+  #logbox{ font-size:13px; color:var(--muted); max-height:118px; overflow-y:auto; line-height:1.55; }
+  #logbox div b{ color:#cfd8ff; }
+  .howto{ font-size:13.5px; color:#c6cfef; line-height:1.6; }
+  .howto li{ margin-left:18px; margin-bottom:3px; }
+  .modal-bg{ display:none; position:fixed; inset:0; background:rgba(5,8,20,.78); z-index:50;
+    align-items:center; justify-content:center; padding:16px; }
+  .modal-bg.open{ display:flex; }
+  .modal{ background:var(--panel); border:2px solid var(--violet); border-radius:18px; max-width:520px; width:100%;
+    padding:22px 24px; box-shadow:0 0 34px rgba(157,123,255,.45); max-height:88vh; overflow-y:auto; }
+  .modal h2{ text-align:center; font-size:24px; margin-bottom:4px; }
+  .modal .when{ text-align:center; color:var(--muted); font-size:13px; margin-bottom:14px; }
+  .sumline{ display:flex; justify-content:space-between; font-size:16px; padding:6px 0; border-bottom:1px dashed #2c3866; }
+  .sumline.total{ border-bottom:none; border-top:2px solid var(--line); margin-top:6px; padding-top:10px; font-weight:700; font-size:18px; }
+  .sumline .c{ color:var(--glow); font-weight:700; }
+  .modal .btn{ width:100%; margin-top:16px; }
+  .sage{ text-align:center; color:var(--violet); font-weight:700; margin-top:10px; min-height:20px; }
+  footer{ text-align:center; color:var(--muted); font-size:12.5px; margin-top:22px; }
+  @media (max-width:900px){ .layout{ flex-direction:column; } .col-side{ width:100%; } h1{ font-size:32px; } }
+</style>
+</head>
+<body>
+<div class="moon">🌕</div>
+<div class="wrap">
+  <header>
+    <h1><span class="cap">🍄</span> Mushroom Hollow <span class="cap">🍄</span></h1>
+    <p class="tagline">A moonlit mushroom garden in a dusky forest clearing — inoculate the logs, keep them misted, and harvest by firefly light.</p>
+    <div class="hud">
+      <div class="stat">🌙 Day<b id="hud-day">1</b></div>
+      <div class="stat">🍂 Season<b id="hud-season">Spring</b></div>
+      <div class="stat coins">🪙 Coins<b id="hud-coins">60</b></div>
+      <div class="stat glowp">✨ Glow<b id="hud-glow">0</b></div>
+      <div class="stat">🧺 Basket<b id="hud-basket">0</b></div>
+    </div>
+    <div class="goalbar"><div class="fill" id="goal-fill" style="width:0%"></div><div class="lbl" id="goal-lbl">✨ Spore Sage goal: 0 / 60 Glow</div></div>
+    <div id="banner"></div>
+    <div id="notice"></div>
+  </header>
+
+  <div class="layout">
+    <div class="col-main">
+      <div class="panel">
+        <h2>🪵 The Hollow <span class="sub">— click a log: empty = inoculate · growing = mist · glowing = harvest</span></h2>
+        <div class="grid" id="grid"></div>
+        <div class="actions">
+          <button class="btn primary" id="btn-next">🌅 Sleep until dawn (next day)</button>
+          <button class="btn" id="btn-spread">🍄💨 Spore Spread: off</button>
+          <button class="btn" id="btn-sell">🧺 Sell basket</button>
+        </div>
+      </div>
+      <div class="panel" style="margin-top:14px">
+        <h2>📜 Hollow Log</h2>
+        <div id="logbox"></div>
+      </div>
+    </div>
+
+    <div class="col-side">
+      <div class="panel">
+        <h2>🌰 Spore Shop <span class="sub">— pick a mushroom, then click an empty log</span></h2>
+        <div id="shop"></div>
+      </div>
+      <div class="panel">
+        <h2>💧 Dew Meter</h2>
+        <div class="dewmeter"><div class="fill" id="dew-fill" style="width:0%"></div></div>
+        <p class="empty-note" id="dew-note" style="margin-top:8px">No mushrooms planted yet. Misted mushrooms grow at dawn; dry ones stall.</p>
+      </div>
+      <div class="panel">
+        <h2>🔮 Upgrades</h2>
+        <div id="upgrades"></div>
+      </div>
+      <div class="panel">
+        <h2>🧺 Basket (inventory)</h2>
+        <div id="basket"></div>
+      </div>
+      <div class="panel">
+        <h2>🦉 How to play</h2>
+        <ul class="howto">
+          <li>Pick spores in the shop, click an empty log to <b>inoculate</b> it.</li>
+          <li>Click a growing mushroom to <b>mist</b> it 💧. Misted mushrooms grow at dawn — faster in their favourite season. Dry ones stall!</li>
+          <li>When a cap <b>glows</b>, click it to harvest into your basket, then <b>Sell basket</b> for coins.</li>
+          <li><b>Spore Spread:</b> toggle it on, click a glowing mushroom, then an empty <i>neighbouring</i> log — the new patch costs half the spores.</li>
+          <li>Seasons turn every 4 days. When a new season arrives, mushrooms out of season are <b>pulled</b> — replace them with the new season's favourites.</li>
+          <li>Earn <b>✨ Glow</b> from every harvest and reach 60 to become the <b>Spore Sage</b>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <footer>Mushroom Hollow — one self-contained file, plays fully offline. Entry for the make.fun “Make the best gardening game” bounty.</footer>
+</div>
+
+<div class="modal-bg" id="summary-bg">
+  <div class="modal">
+    <h2>🧺 Harvest Summary</h2>
+    <p class="when" id="sum-when"></p>
+    <div id="sum-lines"></div>
+    <div class="sage" id="sum-sage"></div>
+    <button class="btn primary" id="sum-close">Back to the hollow</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ================= Mushroom Hollow — game logic ================= */
+const SEASONS = ["Spring", "Summer", "Autumn", "Winter"];
+const SEASON_EMOJI = { Spring: "🌸", Summer: "☀️", Autumn: "🍂", Winter: "❄️" };
+const SEASON_LEN = 4;               // days per season
+const GOAL_GLOW = 60;               // Spore Sage goal
+const START_COINS = 60;
+
+const TYPES = {
+  button:     { name: "Button",     emoji: "🍄", cost: 6,  grow: 2, sell: 11, season: "Spring", blurb: "Humble and quick, loves the spring damp." },
+  morel:      { name: "Morel",      emoji: "🍯", cost: 16, grow: 4, sell: 38, season: "Spring", blurb: "A honeycombed spring treasure." },
+  oyster:     { name: "Oyster",     emoji: "🦪", cost: 9,  grow: 3, sell: 19, season: "Summer", blurb: "Fans out happily in summer warmth." },
+  portobello: { name: "Portobello", emoji: "🟤", cost: 12, grow: 4, sell: 27, season: "Summer", blurb: "Big, meaty caps for long summer nights." },
+  shiitake:   { name: "Shiitake",   emoji: "🌰", cost: 11, grow: 3, sell: 24, season: "Autumn", blurb: "The classic log mushroom of autumn." },
+  glowcap:    { name: "Glowcap",    emoji: "🌟", cost: 18, grow: 3, sell: 42, season: "Winter", blurb: "Glows brightest in the winter dark." }
+};
+const UPGRADES = {
+  sprayer: { name: "Mist Sprayer", emoji: "🌧️", cost: 45, blurb: "Auto-mists every planted log at dawn." },
+  charm:   { name: "Spore Charm",  emoji: "🔮", cost: 30, blurb: "25% off all spore & spread costs." },
+  logs:    { name: "Extra Logs",   emoji: "🪵", cost: 40, blurb: "Adds 4 more logs (8 → 12)." }
+};
+
+let S = null;
+function season() { return SEASONS[S.seasonIdx]; }
+function newGame() {
+  S = {
+    coins: START_COINS, day: 1, seasonIdx: 0, glow: 0,
+    logs: Array(12).fill(null), unlocked: 8,
+    basket: {}, upgrades: { sprayer: false, charm: false, logs: false },
+    selected: "button", spreadMode: false, spreadSrc: null,
+    lastSummary: null, totalEarned: 0, log: [], sageShown: false
+  };
+  addLog("You arrive at the hollow with <b>" + START_COINS + " coins</b>. Spring mist hangs over 8 old logs.");
+}
+function addLog(html) { S.log.unshift(html); if (S.log.length > 30) S.log.pop(); }
+
+function cost(key) { const base = TYPES[key].cost; return S.upgrades.charm ? Math.ceil(base * 0.75) : base; }
+function spreadCost(key) { return Math.ceil(cost(key) / 2); }
+function isReady(i) { const l = S.logs[i]; return !!l && l.progress >= TYPES[l.type].grow; }
+function neighbours(i) {
+  const out = [], c = i % 4;
+  if (i - 4 >= 0) out.push(i - 4);
+  if (i + 4 < 12) out.push(i + 4);
+  if (c > 0) out.push(i - 1);
+  if (c < 3) out.push(i + 1);
+  return out;
+}
+function basketCount() { return Object.values(S.basket).reduce((a, b) => a + b, 0); }
+
+function plant(i, key) {
+  if (i >= S.unlocked) return { ok: false, why: "locked" };
+  if (S.logs[i]) return { ok: false, why: "occupied" };
+  const price = cost(key);
+  if (S.coins < price) { addLog("Not enough coins for " + TYPES[key].name + " spores (need " + price + ")."); render(); return { ok: false, why: "coins" }; }
+  S.coins -= price;
+  S.logs[i] = { type: key, progress: 0, moisture: 1 };
+  addLog("Inoculated log " + (i + 1) + " with <b>" + TYPES[key].name + "</b> spores (−" + price + " coins). Mist it to help it grow.");
+  render();
+  return { ok: true };
+}
+function mist(i) {
+  const l = S.logs[i];
+  if (!l || isReady(i)) return { ok: false, why: "nothing-to-mist" };
+  l.moisture = 2;
+  addLog("Misted the <b>" + TYPES[l.type].name + "</b> on log " + (i + 1) + " 💧 — it drinks in the dew.");
+  render();
+  return { ok: true };
+}
+function spread(src, dst) {
+  const l = S.logs[src];
+  if (!l || !isReady(src)) return { ok: false, why: "source-not-ready" };
+  if (dst >= S.unlocked) return { ok: false, why: "locked" };
+  if (S.logs[dst]) return { ok: false, why: "occupied" };
+  if (!neighbours(src).includes(dst)) { addLog("Spore Spread only reaches a <b>neighbouring</b> log."); render(); return { ok: false, why: "not-adjacent" }; }
+  const price = spreadCost(l.type);
+  if (S.coins < price) { addLog("Not enough coins to spread (need " + price + ")."); render(); return { ok: false, why: "coins" }; }
+  S.coins -= price;
+  S.logs[dst] = { type: l.type, progress: 0, moisture: 1 };
+  addLog("💨 Spores drifted from the <b>" + TYPES[l.type].name + "</b> on log " + (src + 1) + " to log " + (dst + 1) + " (−" + price + " coins, half price).");
+  S.spreadMode = false; S.spreadSrc = null;
+  render();
+  return { ok: true };
+}
+function harvest(i) {
+  const l = S.logs[i];
+  if (!l || !isReady(i)) return { ok: false, why: "not-ready" };
+  const t = TYPES[l.type];
+  S.basket[l.type] = (S.basket[l.type] || 0) + 1;
+  const g = (t.season === season()) ? 3 : 2;
+  S.glow += g;
+  addLog("Harvested a <b>" + t.name + "</b> from log " + (i + 1) + " (+" + g + " ✨ Glow" + (t.season === season() ? ", in season!" : "") + ").");
+  S.logs[i] = null;
+  render();
+  return { ok: true, glow: g };
+}
+function sellBasket() {
+  if (basketCount() === 0) { addLog("Your basket is empty — nothing to sell."); render(); return null; }
+  const lines = [];
+  let total = 0;
+  for (const key of Object.keys(S.basket)) {
+    const n = S.basket[key], coins = n * TYPES[key].sell;
+    lines.push({ key, name: TYPES[key].name, emoji: TYPES[key].emoji, count: n, coins });
+    total += coins;
+  }
+  S.coins += total; S.totalEarned += total;
+  S.lastSummary = { lines, total, day: S.day, season: season() };
+  S.basket = {};
+  addLog("Sold the basket for <b>" + total + " coins</b> 🪙.");
+  render(); openSummary();
+  return S.lastSummary;
+}
+function buyUpgrade(id) {
+  const u = UPGRADES[id];
+  if (!u || S.upgrades[id]) return { ok: false, why: "owned" };
+  if (S.coins < u.cost) { addLog("Not enough coins for the " + u.name + " (need " + u.cost + ")."); render(); return { ok: false, why: "coins" }; }
+  S.coins -= u.cost; S.upgrades[id] = true;
+  if (id === "logs") S.unlocked = 12;
+  addLog("Bought the <b>" + u.emoji + " " + u.name + "</b> (−" + u.cost + " coins). " + u.blurb);
+  render();
+  return { ok: true };
+}
+function nextDay() {
+  S.day++;
+  const newIdx = Math.floor((S.day - 1) / SEASON_LEN) % 4;
+  const changed = newIdx !== S.seasonIdx;
+  let pulled = [];
+  if (changed) {
+    S.seasonIdx = newIdx;
+    for (let i = 0; i < S.unlocked; i++) {
+      const l = S.logs[i];
+      if (l && TYPES[l.type].season !== season()) { pulled.push(TYPES[l.type].name); S.logs[i] = null; }
+    }
+  }
+  if (S.upgrades.sprayer) for (const l of S.logs) if (l) l.moisture = 2;
+  let grew = 0, stalled = 0;
+  for (const l of S.logs) {
+    if (!l) continue;
+    if (l.moisture > 0) {
+      l.progress = Math.min(TYPES[l.type].grow, l.progress + (TYPES[l.type].season === season() ? 2 : 1));
+      l.moisture--; grew++;
+    } else stalled++;
+  }
+  if (changed) {
+    addLog("<b>" + SEASON_EMOJI[season()] + " " + season() + " has arrived.</b>" +
+      (pulled.length ? " Pulled out-of-season: " + pulled.join(", ") + "." : " Nothing had to be pulled."));
+    showBanner(SEASON_EMOJI[season()] + " " + season() + " has arrived in the hollow!" +
+      (pulled.length ? " Pulled: " + pulled.join(", ") + " — plant the new season's favourites." : ""));
+  } else {
+    addLog("🌅 Dawn of <b>Day " + S.day + "</b> (" + season() + "): " + grew + " mushroom" + (grew === 1 ? "" : "s") + " grew" + (stalled ? ", " + stalled + " stalled dry" : "") + ".");
+    hideBanner();
+  }
+  render();
+  return { day: S.day, season: season(), changed, pulled };
+}
+
+/* ================= rendering & interaction ================= */
+const $ = id => document.getElementById(id);
+function showBanner(txt) { const b = $("banner"); b.textContent = txt; b.style.display = "block"; }
+function hideBanner() { $("banner").style.display = "none"; }
+function showNotice(txt) { const n = $("notice"); n.innerHTML = txt; n.style.display = "block"; }
+
+function dewInfo() {
+  const planted = S.logs.slice(0, S.unlocked).filter(Boolean);
+  if (!planted.length) return { pct: 0, text: "No mushrooms planted yet. Misted mushrooms grow at dawn; dry ones stall." };
+  const avg = planted.reduce((a, l) => a + l.moisture, 0) / planted.length;   // moisture 0..2
+  const pct = Math.round((avg / 2) * 100);
+  const dry = planted.filter(l => l.moisture === 0).length;
+  return { pct, text: "Average log moisture " + pct + "%" + (dry ? " — " + dry + " log" + (dry === 1 ? " is" : "s are") + " dry and stalling. Mist them!" : " — the hollow is nicely damp.") };
+}
+
+function render() {
+  $("hud-day").textContent = S.day;
+  $("hud-season").textContent = SEASON_EMOJI[season()] + " " + season();
+  $("hud-coins").textContent = S.coins;
+  $("hud-glow").textContent = S.glow;
+  $("hud-basket").textContent = basketCount();
+  const gpct = Math.min(100, Math.round((S.glow / GOAL_GLOW) * 100));
+  $("goal-fill").style.width = gpct + "%";
+  $("goal-lbl").textContent = S.glow >= GOAL_GLOW
+    ? "👑 Spore Sage achieved! " + S.glow + " / " + GOAL_GLOW + " Glow — the hollow glows with you"
+    : "✨ Spore Sage goal: " + S.glow + " / " + GOAL_GLOW + " Glow";
+
+  /* shop */
+  $("shop").innerHTML = Object.keys(TYPES).map(key => {
+    const t = TYPES[key];
+    return '<button class="shopitem' + (S.selected === key ? " sel" : "") + '" data-shop="' + key + '">' +
+      '<span class="em">' + t.emoji + '</span><span class="inf"><b>' + t.name + '</b>' +
+      '<span>Thrives in ' + t.season + ' · grows ' + t.grow + ' days</span></span>' +
+      '<span class="pr">' + cost(key) + ' 🪙<span>sells ' + t.sell + ' 🪙</span></span></button>';
+  }).join("");
+  document.querySelectorAll("[data-shop]").forEach(b => b.addEventListener("click", () => { S.selected = b.dataset.shop; S.spreadMode = false; S.spreadSrc = null; render(); }));
+
+  /* grid */
+  $("grid").innerHTML = S.logs.map((l, i) => {
+    if (i >= S.unlocked) return '<button class="log locked" data-log="' + i + '"><span class="face">🔒</span><span class="nm">Old log</span><span class="st">Unlock with Extra Logs</span></button>';
+    if (!l) return '<button class="log" data-log="' + i + '"><span class="face">🪵</span><span class="nm">Empty log</span><span class="st">' + (S.spreadMode && S.spreadSrc !== null ? "Click to receive spores 💨" : "Click to inoculate with " + TYPES[S.selected].name) + '</span></button>';
+    const t = TYPES[l.type], ready = isReady(i);
+    const stage = ready ? t.emoji : (l.progress === 0 ? "🌱" : t.emoji);
+    const st = ready ? "Ready — click to harvest!" :
+      "Growing " + l.progress + "/" + t.grow + (t.season === season() ? " · thriving ✨" : " · loves " + t.season);
+    const dew = l.moisture > 0 ? "💧".repeat(l.moisture) + " misted" : "🏜️ dry — mist me!";
+    return '<button class="log ' + (ready ? "ready" : "growing") + (l.moisture === 0 && !ready ? " dry" : "") + (S.spreadSrc === i ? " spread-src" : "") + '" data-log="' + i + '">' +
+      (S.spreadMode && ready ? '<span class="spreadtag">SPREAD?</span>' : "") +
+      '<span class="face">' + stage + '</span><span class="nm">' + t.name + '</span>' +
+      '<span class="st">' + st + '</span><span class="dew">' + dew + '</span></button>';
+  }).join("");
+  document.querySelectorAll("[data-log]").forEach(b => b.addEventListener("click", () => onLog(+b.dataset.log)));
+
+  /* upgrades */
+  $("upgrades").innerHTML = Object.keys(UPGRADES).map(id => {
+    const u = UPGRADES[id], owned = S.upgrades[id];
+    return '<div class="upg"><span class="em">' + u.emoji + '</span><span class="inf"><b>' + u.name + '</b><span>' + u.blurb + '</span></span>' +
+      (owned ? '<span class="owned">Owned ✓</span>' : '<button class="btn" data-upg="' + id + '"' + (S.coins < u.cost ? " disabled" : "") + '>' + u.cost + ' 🪙</button>') + '</div>';
+  }).join("");
+  document.querySelectorAll("[data-upg]").forEach(b => b.addEventListener("click", () => buyUpgrade(b.dataset.upg)));
+
+  /* dew meter + basket */
+  const dew = dewInfo();
+  $("dew-fill").style.width = dew.pct + "%";
+  $("dew-note").textContent = dew.text;
+  $("basket").innerHTML = basketCount() === 0
+    ? '<p class="empty-note">Empty. Harvest glowing mushrooms to fill it.</p>'
+    : Object.keys(S.basket).map(key => '<div class="basketline"><span>' + TYPES[key].emoji + " " + TYPES[key].name + '</span><span>× ' + S.basket[key] + " · " + (S.basket[key] * TYPES[key].sell) + " 🪙</span></div>").join("");
+  $("btn-sell").disabled = basketCount() === 0;
+  $("btn-spread").textContent = S.spreadMode ? (S.spreadSrc === null ? "💨 Spore Spread: pick a glowing mushroom…" : "💨 Spore Spread: now click an empty neighbour log") : "🍄💨 Spore Spread: off";
+  $("btn-spread").classList.toggle("active", S.spreadMode);
+  $("logbox").innerHTML = S.log.map(x => "<div>" + x + "</div>").join("");
+}
+
+function onLog(i) {
+  if (i >= S.unlocked) return;
+  const l = S.logs[i];
+  if (S.spreadMode) {
+    if (S.spreadSrc === null) {
+      if (l && isReady(i)) { S.spreadSrc = i; addLog("Spore Spread: <b>" + TYPES[l.type].name + "</b> selected — click an empty neighbouring log."); render(); }
+      else { addLog("Spore Spread: first click a <b>glowing, ready</b> mushroom."); render(); }
+      return;
+    }
+    if (i === S.spreadSrc) { S.spreadSrc = null; render(); return; }
+    spread(S.spreadSrc, i);
+    return;
+  }
+  if (!l) { plant(i, S.selected); return; }
+  if (isReady(i)) { harvest(i); return; }
+  mist(i);
+}
+function openSummary() {
+  const s = S.lastSummary; if (!s) return;
+  $("sum-when").textContent = "Sold on Day " + s.day + " · " + s.season + " — the night-market traders pay well for fresh caps.";
+  $("sum-lines").innerHTML = s.lines.map(l =>
+    '<div class="sumline"><span>' + l.emoji + " " + l.name + " × " + l.count + '</span><span class="c">' + l.coins + " 🪙</span></div>").join("") +
+    '<div class="sumline total"><span>Total earned</span><span class="c">' + s.total + " 🪙</span></div>";
+  $("sum-sage").textContent = S.glow >= GOAL_GLOW && !S.sageShown ? "👑 You have become the Spore Sage of Mushroom Hollow!" : "";
+  if (S.glow >= GOAL_GLOW) S.sageShown = true;
+  $("summary-bg").classList.add("open");
+}
+$("sum-close").addEventListener("click", () => $("summary-bg").classList.remove("open"));
+$("btn-next").addEventListener("click", () => nextDay());
+$("btn-sell").addEventListener("click", () => sellBasket());
+$("btn-spread").addEventListener("click", () => {
+  S.spreadMode = !S.spreadMode; S.spreadSrc = null;
+  addLog(S.spreadMode ? "Spore Spread <b>on</b>: click a glowing mushroom, then an empty neighbouring log (half spore cost)." : "Spore Spread off.");
+  render();
+});
+
+/* ================= demo states (for screenshots) ================= */
+function demoGarden() {
+  newGame();
+  S.day = 6; S.seasonIdx = 1; S.coins = 84; S.glow = 18; S.upgrades.charm = true;
+  S.logs[0] = { type: "oyster", progress: 3, moisture: 1 };        // ready
+  S.logs[1] = { type: "portobello", progress: 2, moisture: 2 };
+  S.logs[2] = { type: "oyster", progress: 1, moisture: 1 };
+  S.logs[4] = { type: "portobello", progress: 4, moisture: 1 };    // ready — spread source
+  S.logs[5] = { type: "glowcap", progress: 1, moisture: 0 };       // dry, stalling
+  S.logs[6] = { type: "button", progress: 1, moisture: 2 };
+  S.basket = { button: 2, shiitake: 1 };
+  S.log = [];
+  addLog("A plump <b>Portobello</b> is glowing on log 5 — toggle <b>Spore Spread</b> and tap an empty neighbour log to inoculate it for half price.");
+  addLog("The <b>Glowcap</b> on log 6 has gone dry 🏜️ — mist it before dawn or it stalls.");
+  addLog("🌅 Dawn of <b>Day 6</b> (Summer): the hollow hums with spores.");
+  render();
+}
+function demoHarvest() {
+  newGame();
+  S.day = 7; S.seasonIdx = 1; S.coins = 52; S.glow = 24;
+  S.logs[0] = { type: "oyster", progress: 2, moisture: 2 };
+  S.logs[1] = { type: "portobello", progress: 3, moisture: 1 };
+  S.logs[5] = { type: "glowcap", progress: 1, moisture: 2 };
+  S.basket = { button: 3, oyster: 2, glowcap: 1 };
+  S.log = [];
+  addLog("A fine night's picking: Buttons, Oysters and a luminous Glowcap.");
+  render();
+  sellBasket();   // opens the real Harvest Summary modal
+}
+function demoSeason() {
+  newGame();
+  S.day = 9; S.seasonIdx = 2; S.coins = 73; S.glow = 24;            // first day of Autumn
+  S.logs[0] = { type: "shiitake", progress: 0, moisture: 2 };      // replacement, freshly inoculated
+  S.logs[1] = { type: "shiitake", progress: 1, moisture: 1 };
+  S.logs[4] = { type: "glowcap", progress: 2, moisture: 1 };
+  S.logs[6] = { type: "shiitake", progress: 3, moisture: 1 };      // ready
+  S.basket = { portobello: 1 };
+  S.log = [];
+  addLog("You inoculated a fresh <b>Shiitake</b> on log 1 to replace the pulled Portobello — autumn's favourite.");
+  addLog("<b>🍂 Autumn has arrived.</b> Pulled out-of-season: Portobello, Oyster.");
+  showBanner("🍂 Autumn has arrived in the hollow! Pulled: Portobello, Oyster — plant the new season's favourites.");
+  showNotice("🍂 <b>Season change:</b> the summer Portobello and Oyster were <b>pulled</b> at dawn. A replacement <b>Shiitake</b> is already inoculated on log 1.");
+  render();
+}
+
+/* ================= init ================= */
+function makeFireflies() {
+  for (let i = 0; i < 22; i++) {
+    const f = document.createElement("span");
+    f.className = "firefly";
+    f.style.left = (Math.random() * 96 + 2) + "vw";
+    f.style.top = (Math.random() * 88 + 4) + "vh";
+    f.style.animationDelay = (Math.random() * 6) + "s," + (Math.random() * 3) + "s";
+    document.body.appendChild(f);
+  }
+}
+newGame();
+if (location.hash === "#demo-garden") demoGarden();
+else if (location.hash === "#demo-harvest") demoHarvest();
+else if (location.hash === "#demo-season") demoSeason();
+else render();
+makeFireflies();
+
+/* Test hooks (used by the headless verification suite) */
+window.MH = { get S() { return S; }, TYPES, UPGRADES, SEASONS, cost, spreadCost, isReady, neighbours,
+  plant, mist, spread, harvest, sellBasket, buyUpgrade, nextDay, basketCount, newGame };
+</script>
+</body>
+</html>
